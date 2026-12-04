@@ -51,27 +51,51 @@ export function SelectorHorario({ nutricionistaId, fecha, excluirCitaId, valor, 
   )
 }
 
-export function ModalSolicitarCita({ abierto, onCerrar, onListo, nutricionistaPreferido }) {
+// Sin `paraClinica` la solicita el paciente (queda pendiente). Con `paraClinica` la agenda admin o
+// secretaria para un paciente que elige en el formulario (queda confirmada).
+export function ModalSolicitarCita({ abierto, onCerrar, onListo, nutricionistaPreferido, paraClinica = false }) {
   const { data: nutris } = useApi(() => api.listarNutricionistas(), [])
-  const [form, setForm] = useState({ nutricionistaId: nutricionistaPreferido ?? '', motivo: '', fecha: '', hora: '', comentario: '' })
+  const { data: pacientes } = useApi(() => (paraClinica ? api.listarPacientes() : Promise.resolve([])), [paraClinica])
+  const [form, setForm] = useState({ pacienteId: '', nutricionistaId: nutricionistaPreferido ?? '', motivo: '', fecha: '', hora: '', comentario: '' })
   const { ejecutar, enviando, error, campos } = useAccion()
   const nutri = nutris?.find((n) => n.id === form.nutricionistaId)
 
   const enviar = async (e) => {
     e.preventDefault()
     try {
-      await ejecutar(() => api.solicitarCita(form))
-      onListo('Solicitud enviada. Te avisaremos cuando la clínica confirme el horario.')
+      await ejecutar(() => api.solicitarCita(paraClinica ? form : { ...form, pacienteId: undefined }))
+      onListo(paraClinica ? 'Cita agendada y confirmada. El paciente fue notificado.' : 'Solicitud enviada. Te avisaremos cuando la clínica confirme el horario.')
     } catch {
       /* error visible en el formulario */
     }
   }
 
   return (
-    <Modal titulo="Solicitar cita" abierto={abierto} onCerrar={onCerrar}>
+    <Modal titulo={paraClinica ? 'Agendar cita' : 'Solicitar cita'} abierto={abierto} onCerrar={onCerrar}>
       <form onSubmit={enviar} noValidate className="vstack gap-3">
         <Alerta>{error && !Object.keys(campos).length ? error.message : null}</Alerta>
-        <Campo label="Nutricionista preferido" error={campos.nutricionistaId}>
+        {paraClinica && (
+          <Campo label="Paciente" error={campos.pacienteId}>
+            {(p) => (
+              <select
+                {...p}
+                value={form.pacienteId}
+                onChange={(e) => {
+                  const elegido = pacientes?.find((x) => x.id === e.target.value)
+                  setForm({ ...form, pacienteId: e.target.value, nutricionistaId: form.nutricionistaId || elegido?.nutricionistaId || '', hora: '' })
+                }}
+              >
+                <option value="">Selecciona…</option>
+                {pacientes?.map((x) => (
+                  <option key={x.id} value={x.id}>
+                    {x.nombre}
+                  </option>
+                ))}
+              </select>
+            )}
+          </Campo>
+        )}
+        <Campo label={paraClinica ? 'Nutricionista' : 'Nutricionista preferido'} error={campos.nutricionistaId}>
           {(p) => (
             <select {...p} value={form.nutricionistaId} onChange={(e) => setForm({ ...form, nutricionistaId: e.target.value, hora: '' })}>
               <option value="">Selecciona…</option>
@@ -105,7 +129,7 @@ export function ModalSolicitarCita({ abierto, onCerrar, onListo, nutricionistaPr
         </Campo>
         <AccionesForm onCancelar={onCerrar}>
           <button className="btn btn-success" disabled={enviando}>
-            {enviando ? 'Enviando…' : 'Enviar solicitud'}
+            {enviando ? 'Enviando…' : paraClinica ? 'Agendar' : 'Enviar solicitud'}
           </button>
         </AccionesForm>
       </form>

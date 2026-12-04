@@ -167,8 +167,10 @@ export async function inicializarDatos({ forzar = false } = {}) {
       ...PLANES[i],
     })
 
-    // Próxima cita: confirmada o pendiente
-    const futura = diaHabil(sumarDias(hoy, i === 0 ? 1 : 2 + i))
+    // Próxima cita: confirmada o pendiente. La del primer paciente es siempre mañana (aunque caiga en
+    // fin de semana): así queda dentro de las 48 h del recordatorio automático cualquier día que se
+    // ejecuten las pruebas. Con "siguiente día hábil", un viernes caía el lunes (72 h) y no había recordatorio.
+    const futura = i === 0 ? sumarDias(hoy, 1) : diaHabil(sumarDias(hoy, 2 + i))
     const estadoFuturo = i % 3 === 2 ? ESTADOS_CITA.PENDIENTE : ESTADOS_CITA.CONFIRMADA
     const cita = db.insertar('citas', {
       pacienteId: paciente.id,

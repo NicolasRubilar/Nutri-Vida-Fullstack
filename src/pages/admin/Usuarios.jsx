@@ -45,9 +45,27 @@ export default function Usuarios() {
     }
   }
 
+  // Se puede eliminar a cualquier usuario menos a uno mismo. El aviso explica qué pasa con sus datos.
+  const eliminar = async (u) => {
+    const detalle =
+      u.rol === ROLES.PACIENTE
+        ? ' Se borrarán también sus citas, ficha clínica, mediciones y planes.'
+        : u.rol === ROLES.NUTRICIONISTA
+          ? ' Se borrarán sus citas (los pacientes serán avisados) y sus pacientes quedarán sin nutricionista asignado. Las fichas, mediciones y planes se conservan.'
+          : ''
+    if (!confirm(`¿Eliminar definitivamente la cuenta de ${nombreCompleto(u)}?${detalle} Esta acción no se puede deshacer.`)) return
+    try {
+      await accion.ejecutar(() => api.eliminarUsuario(u.id))
+      setAviso(`Cuenta de ${nombreCompleto(u)} eliminada.`)
+      recargar()
+    } catch {
+      /* error visible */
+    }
+  }
+
   return (
     <>
-      <EncabezadoPagina titulo="Usuarios" descripcion="Crea, edita y desactiva cuentas. Asigna el rol de cada usuario.">
+      <EncabezadoPagina titulo="Usuarios" descripcion="Crea, edita, desactiva y elimina cuentas. Asigna el rol de cada usuario.">
         <button className="btn btn-success d-inline-flex align-items-center gap-2" onClick={() => setEditando({})}>
           <Icono nombre="mas" tamano={18} /> Nuevo usuario
         </button>
@@ -123,9 +141,14 @@ export default function Usuarios() {
                           Editar
                         </button>
                         {u.id !== yo.id && (
-                          <button className={`btn btn-link btn-sm ${u.activo ? 'link-danger' : ''}`} onClick={() => cambiarEstado(u)}>
-                            {u.activo ? 'Desactivar' : 'Activar'}
-                          </button>
+                          <>
+                            <button className={`btn btn-link btn-sm ${u.activo ? 'link-danger' : ''}`} onClick={() => cambiarEstado(u)}>
+                              {u.activo ? 'Desactivar' : 'Activar'}
+                            </button>
+                            <button className="btn btn-outline-danger btn-sm" disabled={accion.enviando} onClick={() => eliminar(u)}>
+                              Eliminar
+                            </button>
+                          </>
                         )}
                       </td>
                     </tr>

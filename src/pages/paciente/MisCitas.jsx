@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useSearchParams } from 'react-router'
-import { useApi } from '../../hooks/useApi'
+import { useAccion, useApi } from '../../hooks/useApi'
 import * as api from '../../services/api'
 import { Alerta, Cargando, EncabezadoPagina, ErrorApi, EstadoCita, Vacio } from '../../components/ui'
 import { ModalCancelarCita, ModalDetalleCita, ModalHorarioCita, ModalSolicitarCita } from '../../components/CitaFormularios'
@@ -9,6 +9,8 @@ import { ESTADOS_CITA } from '../../utils/constantes'
 import { formatoFecha, formatoFechaLarga, hoyISO } from '../../utils/formato'
 
 const ACTIVAS = [ESTADOS_CITA.PENDIENTE, ESTADOS_CITA.CONFIRMADA]
+// El paciente puede borrar sus solicitudes aún no confirmadas y sus citas canceladas
+const ELIMINABLES = [ESTADOS_CITA.PENDIENTE, ESTADOS_CITA.CANCELADA]
 
 export default function MisCitas() {
   const [params, setParams] = useSearchParams()
@@ -18,6 +20,7 @@ export default function MisCitas() {
   })
   const [aviso, setAviso] = useState('')
   const [modal, setModal] = useState({ tipo: params.get('nueva') ? 'nueva' : null, cita: null })
+  const accion = useAccion()
 
   const cerrar = () => {
     setModal({ tipo: null, cita: null })
@@ -29,6 +32,18 @@ export default function MisCitas() {
     recargar()
   }
 
+  const eliminar = async (c) => {
+    const que = c.estado === ESTADOS_CITA.PENDIENTE ? 'retirar tu solicitud de cita' : 'eliminar esta cita cancelada'
+    if (!confirm(`¿Seguro que quieres ${que} del ${formatoFecha(c.fecha)} a las ${c.hora}?`)) return
+    try {
+      await accion.ejecutar(() => api.eliminarCita(c.id))
+      setAviso(c.estado === ESTADOS_CITA.PENDIENTE ? 'Solicitud retirada.' : 'Cita eliminada de tu historial.')
+      recargar()
+    } catch {
+      /* error visible */
+    }
+  }
+
   if (cargando) return <Cargando />
   if (error) return <ErrorApi error={error} />
 
@@ -38,7 +53,7 @@ export default function MisCitas() {
 
   return (
     <>
-      <EncabezadoPagina titulo="Mis citas" descripcion="Solicita, reprograma o cancela tus horas sin llamar a la clínica.">
+      <EncabezadoPagina titulo="Mis citas" descripcion="Solicita, reprograma, cancela o elimina tus horas sin llamar a la clínica.">
         <button className="btn btn-success d-inline-flex align-items-center gap-2" onClick={() => setModal({ tipo: 'nueva' })}>
           <Icono nombre="mas" tamano={18} /> Solicitar cita
         </button>
@@ -47,6 +62,7 @@ export default function MisCitas() {
         <Alerta tipo="exito" onCerrar={() => setAviso('')}>
           {aviso}
         </Alerta>
+        <ErrorApi error={accion.error} />
 
         <section>
           <h2 className="h5 mb-3">Próximas</h2>
@@ -82,6 +98,11 @@ export default function MisCitas() {
                       <button className="btn btn-link btn-sm" onClick={() => setModal({ tipo: 'detalle', cita: c })}>
                         Detalle
                       </button>
+                      {c.estado === ESTADOS_CITA.PENDIENTE && (
+                        <button className="btn btn-link btn-sm link-danger ms-auto" disabled={accion.enviando} onClick={() => eliminar(c)}>
+                          Retirar solicitud
+                        </button>
+                      )}
                     </div>
                   </article>
                 </div>
@@ -125,10 +146,15 @@ export default function MisCitas() {
                       <td data-label="Estado">
                         <EstadoCita estado={c.estado} />
                       </td>
-                      <td>
+                      <td className="text-nowrap">
                         <button className="btn btn-link btn-sm" onClick={() => setModal({ tipo: 'detalle', cita: c })}>
                           Ver detalle
                         </button>
+                        {ELIMINABLES.includes(c.estado) && (
+                          <button className="btn btn-link btn-sm link-danger" disabled={accion.enviando} onClick={() => eliminar(c)}>
+                            Eliminar
+                          </button>
+                        )}
                       </td>
                     </tr>
                   ))}
