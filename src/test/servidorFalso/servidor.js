@@ -67,6 +67,7 @@ const RUTAS = [
   ['PUT', /^\/api\/pacientes\/([^/]+)\/nutricionista$/, (m, b) => api.asignarNutricionista(id(m), b.nutricionistaId)],
   ['GET', /^\/api\/pacientes\/([^/]+)\/ficha$/, (m) => api.obtenerFicha(id(m))],
   ['PUT', /^\/api\/pacientes\/([^/]+)\/ficha$/, (m, b) => api.guardarFicha(id(m), b)],
+  ['DELETE', /^\/api\/pacientes\/([^/]+)\/ficha$/, async (m) => [204, await api.eliminarFicha(id(m))]],
   ['GET', /^\/api\/pacientes\/([^/]+)\/mediciones$/, (m) => api.listarMediciones(id(m))],
   ['POST', /^\/api\/pacientes\/([^/]+)\/mediciones$/, async (m, b) => [201, await api.registrarMedicion(id(m), b)]],
   ['GET', /^\/api\/pacientes\/([^/]+)\/planes$/, (m) => api.listarPlanes(id(m))],
@@ -106,7 +107,8 @@ async function atender(entrada, opciones = {}) {
   try {
     const r = await ruta[1](ruta[0], cuerpo, query)
     const [status, datos] = Array.isArray(r) && typeof r[0] === 'number' ? r : [200, r]
-    return respuesta(status, status === 204 ? undefined : (datos ?? null))
+    // Igual que Spring: un resultado null se envía como 200 con el cuerpo vacío (p. ej. paciente sin ficha)
+    return respuesta(status, status === 204 || datos == null ? undefined : datos)
   } catch (e) {
     if (!e.status) throw e
     return respuesta(e.status, { status: e.status, mensaje: e.message, campos: e.campos ?? {} })

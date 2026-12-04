@@ -276,6 +276,14 @@ export async function guardarFicha(pacienteId, datos) {
   return existente ? db.actualizar('fichas', existente.id, fila) : db.insertar('fichas', fila)
 }
 
+export async function eliminarFicha(pacienteId) {
+  const actor = requerir()
+  verificarEdicionClinica(actor, pacienteId)
+  const existente = db.todos('fichas').find((f) => f.pacienteId === pacienteId)
+  if (!existente) throw new ApiError(404, 'El paciente no tiene ficha clínica.')
+  db.eliminar('fichas', existente.id)
+}
+
 export async function listarMediciones(pacienteId) {
   const actor = requerir()
   verificarAccesoClinico(actor, pacienteId)

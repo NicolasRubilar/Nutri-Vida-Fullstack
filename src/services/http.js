@@ -74,6 +74,14 @@ async function leerError(res) {
   return new ApiError(res.status, mensaje, cuerpo?.campos)
 }
 
+// Lee el cuerpo como JSON. Si viene vacío (204, o 200 sin contenido, como la ficha de un paciente
+// que aún no la tiene) devuelve null en vez de fallar con "Unexpected end of JSON input".
+async function leerCuerpo(res) {
+  if (res.status === 204) return null
+  const texto = await res.text()
+  return texto ? JSON.parse(texto) : null
+}
+
 async function enviar(metodo, ruta, { cuerpo, query, token } = {}) {
   const url = new URL(API_URL + ruta, window.location.origin)
   Object.entries(query ?? {}).forEach(([k, v]) => v != null && v !== '' && url.searchParams.set(k, v))
@@ -127,14 +135,14 @@ export async function peticion(metodo, ruta, opciones = {}) {
     if (res.status === 401) limpiarSesion()
   }
   if (!res.ok) throw await leerError(res)
-  return res.status === 204 ? null : res.json()
+  return leerCuerpo(res)
 }
 
 // Petición a un endpoint público (login, registro, datos institucionales).
 export async function peticionPublica(metodo, ruta, opciones = {}) {
   const res = await enviar(metodo, ruta, opciones)
   if (!res.ok) throw await leerError(res)
-  return res.status === 204 ? null : res.json()
+  return leerCuerpo(res)
 }
 
 export const http = {

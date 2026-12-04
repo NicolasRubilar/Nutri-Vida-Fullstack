@@ -146,7 +146,7 @@ export function VistaPlan({ plan }) {
 }
 
 // Planes anteriores en un acordeón de Bootstrap
-export function PlanesAnteriores({ planes }) {
+export function PlanesAnteriores({ planes, onEliminar }) {
   if (!planes.length) return null
   return (
     <section className="card shadow-sm no-imprimir">
@@ -161,6 +161,13 @@ export function PlanesAnteriores({ planes }) {
             </Accordion.Header>
             <Accordion.Body>
               <VistaPlan plan={p} />
+              {onEliminar && (
+                <div className="text-end mt-3">
+                  <button className="btn btn-outline-danger btn-sm" onClick={() => onEliminar(p)}>
+                    Eliminar este plan
+                  </button>
+                </div>
+              )}
             </Accordion.Body>
           </Accordion.Item>
         ))}

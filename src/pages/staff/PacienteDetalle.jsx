@@ -1,12 +1,13 @@
 import { useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
+import { useAuth } from '../../context/AuthContext'
 import { useAccion, useApi } from '../../hooks/useApi'
 import * as api from '../../services/api'
 import { Alerta, Avatar, Campo, Cargando, ErrorApi, EstadoCita, Modal, Vacio } from '../../components/ui'
 import { AccionesForm } from '../../components/CitaFormularios'
 import { GraficoProgreso, PlanesAnteriores, ResumenProgreso, TablaMediciones, VistaPlan } from '../../components/Clinico'
 import Icono from '../../components/Icono'
-import { COMIDAS } from '../../utils/constantes'
+import { COMIDAS, ROLES } from '../../utils/constantes'
 import { edad, formatearRut, formatoFecha, formatoFechaHora, hoyISO, iniciales } from '../../utils/formato'
 
 const PESTANAS = [
@@ -116,7 +117,7 @@ export default function PacienteDetalle() {
         {pestana === 'mediciones' && <SeccionMediciones pacienteId={id} mediciones={mediciones} onListo={listo} />}
         {pestana === 'ficha' && <SeccionFicha pacienteId={id} ficha={ficha} onListo={listo} />}
         {pestana === 'plan' && <SeccionPlan pacienteId={id} planes={planes} onListo={listo} />}
-        {pestana === 'citas' && <SeccionCitas citas={citas} />}
+        {pestana === 'citas' && <SeccionCitas citas={citas} onListo={listo} />}
       </div>
     </>
   )
@@ -223,34 +224,55 @@ const CAMPOS_FICHA = [
   ['objetivo', 'Objetivo del tratamiento'],
 ]
 
+const fichaVacia = () => Object.fromEntries(CAMPOS_FICHA.map(([k]) => [k, '']))
+const datosDeFicha = (ficha) => Object.fromEntries(CAMPOS_FICHA.map(([k]) => [k, ficha?.[k] ?? '']))
+
+// CRUD de la ficha clínica (una por paciente):
+//  - sin ficha: ofrece crearla;
+//  - con ficha: la muestra con las opciones de editarla o eliminarla.
 function SeccionFicha({ pacienteId, ficha, onListo }) {
-  const [editando, setEditando] = useState(!ficha)
-  const [form, setForm] = useState(() => Object.fromEntries(CAMPOS_FICHA.map(([k]) => [k, ficha?.[k] ?? ''])))
-  const { ejecutar, enviando, error } = useAccion()
+  const [editando, setEditando] = useState(false)
+  const [form, setForm] = useState(() => datosDeFicha(ficha))
+  const { ejecutar, enviando, error, limpiar } = useAccion()
+  const existe = !!ficha
+
+  const abrirFormulario = () => {
+    limpiar()
+    setForm(existe ? datosDeFicha(ficha) : fichaVacia())
+    setEditando(true)
+  }
+
+  const cancelar = () => {
+    limpiar()
+    setEditando(false)
+  }
 
   const guardar = async (e) => {
     e.preventDefault()
     try {
       await ejecutar(() => api.guardarFicha(pacienteId, form))
       setEditando(false)
-      onListo('Ficha clínica guardada.')
+      onListo(existe ? 'Ficha clínica actualizada.' : 'Ficha clínica creada.')
     } catch {
       /* error visible */
     }
   }
 
-  return (
-    <Tarjeta
-      titulo="Ficha clínica"
-      accion={
-        !editando && (
-          <button className="btn btn-outline-secondary btn-sm d-inline-flex align-items-center gap-1" onClick={() => setEditando(true)}>
-            <Icono nombre="editar" tamano={16} /> Editar
-          </button>
-        )
-      }
-    >
-      {editando ? (
+  const eliminar = async () => {
+    if (!confirm('¿Eliminar la ficha clínica de este paciente? Esta acción no se puede deshacer; después podrás crear una nueva.')) return
+    try {
+      await ejecutar(() => api.eliminarFicha(pacienteId))
+      setEditando(false)
+      onListo('Ficha clínica eliminada.')
+    } catch {
+      /* error visible */
+    }
+  }
+
+  // Formulario de creación o edición
+  if (editando) {
+    return (
+      <Tarjeta titulo={existe ? 'Editar ficha clínica' : 'Nueva ficha clínica'}>
         <form onSubmit={guardar} className="vstack gap-3">
           <Alerta>{error?.message}</Alerta>
           <div className="row g-3">
@@ -261,38 +283,77 @@ function SeccionFicha({ pacienteId, ficha, onListo }) {
             ))}
           </div>
           <div className="d-flex flex-wrap justify-content-end gap-2">
-            {ficha && (
-              <button type="button" className="btn btn-outline-secondary" onClick={() => setEditando(false)}>
-                Cancelar
-              </button>
-            )}
+            <button type="button" className="btn btn-outline-secondary" onClick={cancelar}>
+              Cancelar
+            </button>
             <button className="btn btn-success" disabled={enviando}>
-              Guardar ficha
+              {enviando ? 'Guardando…' : existe ? 'Guardar cambios' : 'Crear ficha'}
             </button>
           </div>
         </form>
-      ) : (
-        <>
-          <dl className="row g-3 mb-3">
-            {CAMPOS_FICHA.map(([k, label]) => (
-              <div key={k} className="col-lg-6">
-                <dt className="small text-body-secondary text-uppercase">{label}</dt>
-                <dd className="mb-0">{ficha[k] || '—'}</dd>
-              </div>
-            ))}
-          </dl>
-          <p className="small text-body-secondary mb-0">
-            Última actualización: {formatoFechaHora(ficha.actualizadaEn)} por {ficha.actualizadaPor}
-          </p>
-        </>
-      )}
+      </Tarjeta>
+    )
+  }
+
+  // Sin ficha: opción de crearla
+  if (!existe) {
+    return (
+      <Tarjeta titulo="Ficha clínica">
+        <Vacio icono="ficha" titulo="Este paciente aún no tiene ficha clínica">
+          <button className="btn btn-success d-inline-flex align-items-center gap-1 mt-2" onClick={abrirFormulario}>
+            <Icono nombre="mas" tamano={16} /> Crear ficha clínica
+          </button>
+        </Vacio>
+      </Tarjeta>
+    )
+  }
+
+  // Con ficha: verla, editarla o eliminarla
+  return (
+    <Tarjeta
+      titulo="Ficha clínica"
+      accion={
+        <div className="d-flex flex-wrap gap-2">
+          <button className="btn btn-outline-secondary btn-sm d-inline-flex align-items-center gap-1" onClick={abrirFormulario}>
+            <Icono nombre="editar" tamano={16} /> Editar
+          </button>
+          <button className="btn btn-outline-danger btn-sm" disabled={enviando} onClick={eliminar}>
+            Eliminar
+          </button>
+        </div>
+      }
+    >
+      <Alerta>{error?.message}</Alerta>
+      <dl className="row g-3 mb-3">
+        {CAMPOS_FICHA.map(([k, label]) => (
+          <div key={k} className="col-lg-6">
+            <dt className="small text-body-secondary text-uppercase">{label}</dt>
+            <dd className="mb-0">{ficha[k] || '—'}</dd>
+          </div>
+        ))}
+      </dl>
+      <p className="small text-body-secondary mb-0">
+        Última actualización: {formatoFechaHora(ficha.actualizadaEn)} por {ficha.actualizadaPor}
+      </p>
     </Tarjeta>
   )
 }
 
 function SeccionPlan({ pacienteId, planes, onListo }) {
   const [editando, setEditando] = useState(null)
+  const accion = useAccion()
   const vigente = planes.find((p) => p.vigente)
+
+  // Si se borra el vigente, el backend deja vigente al anterior más reciente
+  const eliminar = async (plan) => {
+    if (!confirm(`¿Eliminar el plan "${plan.objetivo}" del ${formatoFecha(plan.fecha)}?`)) return
+    try {
+      await accion.ejecutar(() => api.eliminarPlan(plan.id))
+      onListo('Plan eliminado.')
+    } catch {
+      /* error visible */
+    }
+  }
   return (
     <>
       <Tarjeta
@@ -300,9 +361,14 @@ function SeccionPlan({ pacienteId, planes, onListo }) {
         accion={
           <div className="d-flex flex-wrap gap-2">
             {vigente && (
-              <button className="btn btn-outline-secondary btn-sm d-inline-flex align-items-center gap-1" onClick={() => setEditando(vigente)}>
-                <Icono nombre="editar" tamano={16} /> Editar
-              </button>
+              <>
+                <button className="btn btn-outline-secondary btn-sm d-inline-flex align-items-center gap-1" onClick={() => setEditando(vigente)}>
+                  <Icono nombre="editar" tamano={16} /> Editar
+                </button>
+                <button className="btn btn-outline-danger btn-sm" disabled={accion.enviando} onClick={() => eliminar(vigente)}>
+                  Eliminar
+                </button>
+              </>
             )}
             <button className="btn btn-success btn-sm d-inline-flex align-items-center gap-1" onClick={() => setEditando({})}>
               <Icono nombre="mas" tamano={16} /> Nuevo plan
@@ -310,9 +376,10 @@ function SeccionPlan({ pacienteId, planes, onListo }) {
           </div>
         }
       >
+        <ErrorApi error={accion.error} />
         {vigente ? <VistaPlan plan={vigente} /> : <Vacio icono="plan" titulo="El paciente no tiene un plan vigente" />}
       </Tarjeta>
-      <PlanesAnteriores planes={planes.filter((p) => !p.vigente)} />
+      <PlanesAnteriores planes={planes.filter((p) => !p.vigente)} onEliminar={eliminar} />
       {editando && (
         <ModalPlan
           pacienteId={pacienteId}
@@ -376,10 +443,29 @@ function ModalPlan({ pacienteId, plan, onCerrar, onListo }) {
   )
 }
 
-function SeccionCitas({ citas }) {
+function SeccionCitas({ citas, onListo }) {
+  const { usuario } = useAuth()
+  const esAdmin = usuario.rol === ROLES.ADMIN
+  const accion = useAccion()
   if (!citas.length) return <Vacio icono="calendario" titulo="Sin citas registradas" />
+
+  const eliminar = async (c) => {
+    if (!confirm(`¿Eliminar definitivamente la cita del ${formatoFecha(c.fecha)} a las ${c.hora}? Se borrará también su historial.`)) return
+    try {
+      await accion.ejecutar(() => api.eliminarCita(c.id))
+      onListo('Cita eliminada.')
+    } catch {
+      /* error visible */
+    }
+  }
+
   return (
     <Tarjeta titulo="Historial de citas" sinRelleno>
+      {accion.error && (
+        <div className="p-3">
+          <ErrorApi error={accion.error} />
+        </div>
+      )}
       <div className="table-responsive">
         <table className="table table-hover align-middle mb-0 tabla-movil">
           <thead className="table-light">
@@ -389,6 +475,11 @@ function SeccionCitas({ citas }) {
               <th>Nutricionista</th>
               <th>Motivo</th>
               <th>Estado</th>
+              {esAdmin && (
+                <th>
+                  <span className="visually-hidden">Acciones</span>
+                </th>
+              )}
             </tr>
           </thead>
           <tbody>
@@ -401,6 +492,13 @@ function SeccionCitas({ citas }) {
                 <td data-label="Estado">
                   <EstadoCita estado={c.estado} requiereReprogramacion={c.requiereReprogramacion} />
                 </td>
+                {esAdmin && (
+                  <td className="text-end">
+                    <button className="btn btn-link btn-sm link-danger" disabled={accion.enviando} onClick={() => eliminar(c)}>
+                      Eliminar
+                    </button>
+                  </td>
+                )}
               </tr>
             ))}
           </tbody>

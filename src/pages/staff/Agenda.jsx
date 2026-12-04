@@ -4,7 +4,7 @@ import { useAuth } from '../../context/AuthContext'
 import { useAccion, useApi } from '../../hooks/useApi'
 import * as api from '../../services/api'
 import { Alerta, Campo, Cargando, EncabezadoPagina, ErrorApi, EstadoCita, Modal, Segmentado, Vacio } from '../../components/ui'
-import { AccionesForm, ModalCancelarCita, ModalDetalleCita, ModalHorarioCita } from '../../components/CitaFormularios'
+import { AccionesForm, ModalCancelarCita, ModalDetalleCita, ModalHorarioCita, ModalSolicitarCita } from '../../components/CitaFormularios'
 import Icono from '../../components/Icono'
 import { ESTADOS_CITA, NOMBRE_ESTADO, ROLES } from '../../utils/constantes'
 import { formatoFechaLarga, hoyISO, sumarDias } from '../../utils/formato'
@@ -64,6 +64,11 @@ export default function Agenda() {
       /* error visible arriba */
     }
   }
+  // Borrado definitivo (admin y secretaria), p. ej. una cita registrada por error. Lo habitual es cancelarla.
+  const eliminar = (c) => {
+    if (!confirm(`¿Eliminar definitivamente la cita de ${c.paciente?.nombre} (${c.fecha} ${c.hora})? Se borrará también su historial.`)) return
+    rapido(() => api.eliminarCita(c.id), 'Cita eliminada.')
+  }
 
   const porDia = {}
   citas?.forEach((c) => (porDia[c.fecha] ??= []).push(c))
@@ -72,12 +77,17 @@ export default function Agenda() {
     <>
       <EncabezadoPagina
         titulo={usuario.rol === ROLES.NUTRICIONISTA ? 'Mi agenda' : 'Agenda de citas'}
-        descripcion="Confirma solicitudes, reprograma, cancela y registra la asistencia."
+        descripcion={esGestion ? 'Agenda, confirma, reprograma, cancela y elimina citas, y registra la asistencia.' : 'Confirma solicitudes, reprograma, cancela y registra la asistencia.'}
       >
         {esGestion && (
-          <button className="btn btn-outline-danger d-inline-flex align-items-center gap-2" onClick={() => setModal({ tipo: 'ausencia' })}>
-            <Icono nombre="alerta" tamano={18} /> Registrar ausencia
-          </button>
+          <div className="d-flex flex-wrap gap-2">
+            <button className="btn btn-outline-danger d-inline-flex align-items-center gap-2" onClick={() => setModal({ tipo: 'ausencia' })}>
+              <Icono nombre="alerta" tamano={18} /> Registrar ausencia
+            </button>
+            <button className="btn btn-success d-inline-flex align-items-center gap-2" onClick={() => setModal({ tipo: 'nueva' })}>
+              <Icono nombre="mas" tamano={18} /> Agendar cita
+            </button>
+          </div>
         )}
       </EncabezadoPagina>
 
@@ -186,6 +196,11 @@ export default function Agenda() {
                           <button className="btn btn-link btn-sm" onClick={() => setModal({ tipo: 'detalle', cita: c })}>
                             Detalle
                           </button>
+                          {esGestion && (
+                            <button className="btn btn-outline-danger btn-sm ms-auto" disabled={accion.enviando} onClick={() => eliminar(c)}>
+                              Eliminar
+                            </button>
+                          )}
                         </div>
                       </div>
                     </div>
@@ -201,6 +216,7 @@ export default function Agenda() {
       {modal.tipo === 'reprogramar' && <ModalHorarioCita cita={modal.cita} modo="reprogramar" onCerrar={cerrar} onListo={listo} />}
       {modal.tipo === 'cancelar' && <ModalCancelarCita cita={modal.cita} onCerrar={cerrar} onListo={listo} />}
       {modal.tipo === 'detalle' && <ModalDetalleCita cita={modal.cita} onCerrar={cerrar} />}
+      {modal.tipo === 'nueva' && <ModalSolicitarCita abierto paraClinica onCerrar={cerrar} onListo={listo} />}
       {modal.tipo === 'ausencia' && <ModalAusencia nutris={nutris ?? []} onCerrar={cerrar} onListo={listo} />}
     </>
   )

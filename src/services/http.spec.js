@@ -100,4 +100,10 @@ describe('services/http: cliente de la API REST', () => {
     responder(() => json(204))
     expect(await http.delete('/mediciones/m1')).toBeNull()
   })
+
+  it('una respuesta 200 sin cuerpo (paciente sin ficha) se entrega como null y no como error', async () => {
+    guardarSesion({ accessToken: 'jwt', expiraEn: Date.now() + 600_000, usuario: USUARIO })
+    responder(() => json(200))
+    expect(await http.get('/pacientes/p1/ficha')).toBeNull()
+  })
 })

@@ -52,6 +52,8 @@ export const obtenerFicha = (pacienteId) => http.get(paciente(pacienteId, '/fich
 
 export const guardarFicha = (pacienteId, datos) => http.put(paciente(pacienteId, '/ficha'), datos)
 
+export const eliminarFicha = (pacienteId) => http.delete(paciente(pacienteId, '/ficha'))
+
 export const listarMediciones = (pacienteId) => http.get(paciente(pacienteId, '/mediciones'))
 
 function cuerpoMedicion(d) {
@@ -91,8 +93,9 @@ export const historialCita = (citaId) => http.get(cita(citaId, 'historial'))
 export const horariosDisponibles = (nutricionistaId, fecha, excluirCitaId = null) =>
   http.get('/citas/disponibilidad', { nutricionistaId, fecha, excluir: excluirCitaId })
 
-export const solicitarCita = ({ nutricionistaId, fecha, hora, motivo, comentario }) =>
-  http.post('/citas', { nutricionistaId, fecha, hora, motivo, comentario })
+// El paciente la solicita (queda pendiente). Admin o secretaria la agendan indicando pacienteId (queda confirmada).
+export const solicitarCita = ({ nutricionistaId, fecha, hora, motivo, comentario, pacienteId }) =>
+  http.post('/citas', { nutricionistaId, fecha, hora, motivo, comentario, pacienteId })
 
 export const confirmarCita = (id, { fecha, hora } = {}) => http.patch(cita(id, 'confirmar'), { fecha, hora })
 
@@ -101,6 +104,9 @@ export const cancelarCita = (id, motivo = '') => http.patch(cita(id, 'cancelar')
 export const reprogramarCita = (id, { fecha, hora }) => http.patch(cita(id, 'reprogramar'), { fecha, hora })
 
 export const marcarAsistencia = (id, asistio) => http.patch(cita(id, 'asistencia'), { asistio })
+
+// Borra la cita y su historial. Admin y secretaria: cualquiera. Paciente: sus pendientes o canceladas.
+export const eliminarCita = (id) => http.delete(`/citas/${encodeURIComponent(id)}`)
 
 // Si un nutricionista se ausenta, sus citas del día quedan por reprogramar y cada paciente es avisado.
 export async function registrarAusencia(nutricionistaId, fecha) {
@@ -113,6 +119,10 @@ export async function registrarAusencia(nutricionistaId, fecha) {
 export const misNotificaciones = () => http.get('/notificaciones')
 
 export const marcarNotificacionesLeidas = (ids) => http.patch('/notificaciones/leidas', { ids: ids ?? null })
+
+export const eliminarNotificacion = (id) => http.delete(`/notificaciones/${encodeURIComponent(id)}`)
+
+export const eliminarNotificaciones = () => http.delete('/notificaciones')
 
 // ------------------------------------------------------------------ estadísticas
 

@@ -118,14 +118,39 @@ describe('Vistas del nutricionista', () => {
     await esperarAnimaciones()
   })
 
+  it('Ficha: CRUD completo (eliminar, ofrecer crear una nueva, crear y editar)', async () => {
+    spyOn(window, 'confirm').and.returnValue(true)
+    const id = idPaciente('paciente@nutrivida.cl')
+    montarVista(<PacienteDetalle />, { ruta: `/pacientes/${id}?tab=ficha`, path: '/pacientes/:id' })
+
+    // Eliminar la ficha existente
+    fireEvent.click(await screen.findByRole('button', { name: 'Eliminar' }))
+    expect(await screen.findByText('Ficha clínica eliminada.')).toBeTruthy()
+    expect(tabla('fichas').find((f) => f.pacienteId === id)).toBeUndefined()
+
+    // Sin ficha (el servidor responde 200 vacío): se ofrece crear una
+    fireEvent.click(await screen.findByRole('button', { name: /Crear ficha clínica/ }))
+    fireEvent.change(screen.getByLabelText('Diagnóstico nutricional'), { target: { value: 'Sobrepeso grado I' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Crear ficha' }))
+    expect(await screen.findByText('Ficha clínica creada.')).toBeTruthy()
+    expect(await screen.findByText('Sobrepeso grado I')).toBeTruthy()
+
+    // Editarla
+    fireEvent.click(screen.getByRole('button', { name: /Editar/ }))
+    fireEvent.change(screen.getByLabelText('Objetivo del tratamiento'), { target: { value: 'Bajar 5 kg' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+    expect(await screen.findByText('Ficha clínica actualizada.')).toBeTruthy()
+    expect(tabla('fichas').find((f) => f.pacienteId === id).objetivo).toBe('Bajar 5 kg')
+  })
+
   it('Ficha: edita la ficha clínica y crea un nuevo plan alimenticio', async () => {
     const id = idPaciente('paciente@nutrivida.cl')
     montarVista(<PacienteDetalle />, { ruta: `/pacientes/${id}?tab=ficha`, path: '/pacientes/:id' })
 
     fireEvent.click(await screen.findByRole('button', { name: /Editar/ }))
     fireEvent.change(screen.getByLabelText('Alergias e intolerancias'), { target: { value: 'Gluten' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Guardar ficha' }))
-    expect(await screen.findByText('Ficha clínica guardada.')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+    expect(await screen.findByText('Ficha clínica actualizada.')).toBeTruthy()
     expect(tabla('fichas').find((f) => f.pacienteId === id).alergias).toBe('Gluten')
 
     fireEvent.click(screen.getByRole('tab', { name: 'Plan alimenticio' }))
