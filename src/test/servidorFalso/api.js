@@ -162,6 +162,16 @@ export async function cambiarEstadoUsuario(id, activo) {
   return sinDatosSensibles(usuario)
 }
 
+export async function restablecerPasswordUsuario(id) {
+  const actor = requerir(ADMIN)
+  if (id === actor.id) throw new ApiError(409, 'Para cambiar tu propia contraseña usa tu perfil.')
+  if (!db.porId('usuarios', id)) throw new ApiError(404, 'Usuario no encontrado.')
+  const passwordTemporal = 'Temp' + Math.floor(100000 + Math.random() * 900000)
+  const usuario = db.actualizar('usuarios', id, { ...(await crearCredenciales(passwordTemporal)), intentosFallidos: 0, bloqueadoHasta: null })
+  db.eliminarDonde('sesiones', (s) => s.usuarioId === id)
+  return { usuarioId: id, email: usuario.email, passwordTemporal }
+}
+
 // ------------------------------------------------------------------ perfil propio
 
 export async function actualizarMiPerfil(datos) {

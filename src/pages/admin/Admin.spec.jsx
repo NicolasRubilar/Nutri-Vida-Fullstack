@@ -49,6 +49,19 @@ describe('Panel de administración', () => {
     expect(tabla('usuarios').find((u) => u.email === 'secretaria@nutrivida.cl').activo).toBeFalse()
   })
 
+  it('Usuarios: restablece la contraseña y muestra la temporal una sola vez', async () => {
+    spyOn(window, 'confirm').and.returnValue(true)
+    montarVista(<Usuarios />, { ruta: '/admin/usuarios' })
+
+    fireEvent.change(await screen.findByLabelText('Buscar usuario'), { target: { value: 'Marcela' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Restablecer contraseña' }))
+
+    expect(await screen.findByText('Contraseña temporal de Marcela Soto')).toBeTruthy()
+    expect(screen.getByTestId('password-temporal').textContent).toMatch(/^Temp\d{6}$/)
+    fireEvent.click(screen.getByRole('button', { name: 'Listo, ya la entregué' }))
+    expect(screen.queryByTestId('password-temporal')).toBeNull()
+  })
+
   it('Usuarios: filtra por rol', async () => {
     montarVista(<Usuarios />, { ruta: '/admin/usuarios' })
     fireEvent.change(await screen.findByLabelText('Rol'), { target: { value: 'nutricionista' } })

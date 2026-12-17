@@ -55,6 +55,7 @@ const RUTAS = [
   ['GET', /^\/api\/usuarios$/, () => api.listarUsuarios()],
   ['POST', /^\/api\/usuarios$/, async (m, b) => [201, await api.crearUsuario(b)]],
   ['PUT', /^\/api\/usuarios\/([^/]+)$/, (m, b) => api.actualizarUsuario(id(m), b)],
+  ['POST', /^\/api\/usuarios\/([^/]+)\/restablecer-password$/, (m) => api.restablecerPasswordUsuario(id(m))],
   ['PATCH', /^\/api\/usuarios\/([^/]+)\/estado$/, (m, b) => api.cambiarEstadoUsuario(id(m), b.activo)],
 
   ['PUT', /^\/api\/perfil$/, (m, b) => api.actualizarMiPerfil(b)],

@@ -21,6 +21,9 @@ export const actualizarUsuario = (id, datos) => http.put(`/usuarios/${id}`, dato
 
 export const cambiarEstadoUsuario = (id, activo) => http.patch(`/usuarios/${id}/estado`, { activo })
 
+/** Devuelve { usuarioId, email, passwordTemporal }: la clave temporal solo viene en esta respuesta. */
+export const restablecerPasswordUsuario = (id) => http.post(`/usuarios/${id}/restablecer-password`)
+
 export const eliminarUsuario = (id) => http.delete(`/usuarios/${id}`)
 
 // ------------------------------------------------------------------ perfil propio

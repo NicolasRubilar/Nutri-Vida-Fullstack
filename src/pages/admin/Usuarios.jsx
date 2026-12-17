@@ -22,6 +22,7 @@ export default function Usuarios() {
   const [filtros, setFiltros] = useState({ q: '', rol: '', estado: '' })
   const [editando, setEditando] = useState(null)
   const [aviso, setAviso] = useState('')
+  const [temporal, setTemporal] = useState(null)
   const accion = useAccion()
 
   if (cargando) return <Cargando />
@@ -42,6 +43,27 @@ export default function Usuarios() {
       recargar()
     } catch {
       /* error visible */
+    }
+  }
+
+  // Genera una contraseña temporal. Se muestra una sola vez: el sistema solo guarda su hash.
+  const restablecer = async (u) => {
+    if (!confirm(`¿Restablecer la contraseña de ${nombreCompleto(u)}? Su contraseña actual dejará de funcionar y se cerrarán sus sesiones.`)) return
+    try {
+      const r = await accion.ejecutar(() => api.restablecerPasswordUsuario(u.id))
+      setAviso('')
+      setTemporal({ nombre: nombreCompleto(u), email: r.email, password: r.passwordTemporal, copiada: false })
+    } catch {
+      /* error visible */
+    }
+  }
+
+  const copiarTemporal = async () => {
+    try {
+      await navigator.clipboard.writeText(temporal.password)
+      setTemporal({ ...temporal, copiada: true })
+    } catch {
+      /* el portapapeles puede no estar disponible: la clave sigue visible para copiarla a mano */
     }
   }
 
@@ -99,6 +121,29 @@ export default function Usuarios() {
           {aviso}
         </Alerta>
         <ErrorApi error={accion.error} />
+        {temporal && (
+          <div className="card border-warning shadow-sm" role="status" aria-live="polite">
+            <div className="card-body d-flex flex-column flex-md-row align-items-md-center gap-3">
+              <div className="flex-grow-1">
+                <p className="fw-semibold mb-1">Contraseña temporal de {temporal.nombre}</p>
+                <p className="small text-body-secondary mb-2">
+                  Entrégasela a {temporal.email}. Se muestra solo esta vez: el sistema guarda la contraseña cifrada y no puede volver a mostrarla.
+                </p>
+                <code className="fs-5 user-select-all px-2 py-1 bg-body-tertiary rounded" data-testid="password-temporal">
+                  {temporal.password}
+                </code>
+              </div>
+              <div className="d-flex gap-2">
+                <button type="button" className="btn btn-outline-secondary btn-sm" onClick={copiarTemporal}>
+                  {temporal.copiada ? 'Copiada' : 'Copiar'}
+                </button>
+                <button type="button" className="btn btn-warning btn-sm" onClick={() => setTemporal(null)}>
+                  Listo, ya la entregué
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
         {lista.length ? (
           <div className="card shadow-sm overflow-hidden">
             <div className="table-responsive">
@@ -142,6 +187,9 @@ export default function Usuarios() {
                         </button>
                         {u.id !== yo.id && (
                           <>
+                            <button className="btn btn-outline-warning btn-sm ms-1" disabled={accion.enviando} onClick={() => restablecer(u)}>
+                              Restablecer contraseña
+                            </button>
                             <button className={`btn btn-link btn-sm ${u.activo ? 'link-danger' : ''}`} onClick={() => cambiarEstado(u)}>
                               {u.activo ? 'Desactivar' : 'Activar'}
                             </button>
